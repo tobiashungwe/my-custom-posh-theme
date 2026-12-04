@@ -1,5 +1,5 @@
 ```powershell
-oh-my-posh init pwsh --config 'https://raw.githubusercontent.com/tobiashungwe/my-custom-posh-theme/9a3b0c8f77263ea2882f7499566eeac0c95cad14/Theme/tobiashungwe.omp.json' | Invoke-Expression
+oh-my-posh init pwsh --config 'https://raw.githubusercontent.com/tobiashungwe/my-custom-posh-theme/main/Theme/tobiashungwe.omp.json' | Invoke-Expression
 
 Enable-PoshTransientPrompt
 Enable-PoshTooltips

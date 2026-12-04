@@ -5,9 +5,14 @@ $ThemeUrl  = 'https://raw.githubusercontent.com/tobiashungwe/my-custom-posh-them
 $ThemeFile = "$env:LOCALAPPDATA\oh-my-posh\tobiashungwe.omp.json"
 if (-not (Test-Path $ThemeFile)) {
     New-Item -ItemType Directory -Force (Split-Path $ThemeFile) | Out-Null
-    Invoke-WebRequest $ThemeUrl -OutFile $ThemeFile -UseBasicParsing
+    # First run: give GitHub 2 s at most; offline/failed -> default theme this session, retried next start
+    $ProgressPreference = 'SilentlyContinue'
+    try { Invoke-WebRequest $ThemeUrl -OutFile $ThemeFile -UseBasicParsing -TimeoutSec 2 }
+    catch { Remove-Item $ThemeFile -ErrorAction SilentlyContinue }
+    $ProgressPreference = 'Continue'
 }
-oh-my-posh init pwsh --config $ThemeFile | Invoke-Expression
+if (Test-Path $ThemeFile) { oh-my-posh init pwsh --config $ThemeFile | Invoke-Expression }
+else { oh-my-posh init pwsh | Invoke-Expression }
 
 Enable-PoshTransientPrompt
 Enable-PoshTooltips
@@ -34,10 +39,14 @@ $null = Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -MaxTriggerCoun
     Import-OrInstallModule Terminal-Icons
     $choco = "$env:ChocolateyInstall\helpers\chocolateyProfile.psm1"
     if (Test-Path $choco) { Import-Module $choco -Global }
-    if ((Get-Item $ThemeFile).LastWriteTime -lt (Get-Date).AddDays(-1)) {
-        try { Invoke-WebRequest $ThemeUrl -OutFile $ThemeFile -UseBasicParsing -TimeoutSec 5 } catch {}
+    # Daily theme refresh in a hidden separate process, so a slow/failed fetch never blocks this shell.
+    # Downloads to a temp file and only swaps it in on success, so a failed fetch can't corrupt the theme.
+    if ((Test-Path $ThemeFile) -and (Get-Item $ThemeFile).LastWriteTime -lt (Get-Date).AddDays(-1)) {
+        Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command',
+            "`$ProgressPreference='SilentlyContinue'; try { Invoke-WebRequest '$ThemeUrl' -OutFile '$ThemeFile.tmp' -UseBasicParsing -TimeoutSec 10; Move-Item -Force '$ThemeFile.tmp' '$ThemeFile' } catch { Remove-Item '$ThemeFile.tmp' -ErrorAction SilentlyContinue }"
     }
 }
 
 clear
+
 ```
